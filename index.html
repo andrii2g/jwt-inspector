@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none';" />
+  <title>JWT Local Inspector</title>
+
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --text: #111827;
+      --muted: #5b6473;
+      --border: #d9dee7;
+      --soft: #eef2f7;
+      --button: #111827;
+      --button-text: #ffffff;
+      --good-bg: #ecfdf3;
+      --good-border: #22c55e;
+      --bad-bg: #fef2f2;
+      --bad-border: #ef4444;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --idle-bg: #f8fafc;
+      --idle-border: #cbd5e1;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1020;
+        --panel: #111827;
+        --text: #e5e7eb;
+        --muted: #a7b0c0;
+        --border: #2d3748;
+        --soft: #172033;
+        --button: #e5e7eb;
+        --button-text: #111827;
+        --good-bg: #052e16;
+        --good-border: #22c55e;
+        --bad-bg: #450a0a;
+        --bad-border: #ef4444;
+        --warn-bg: #422006;
+        --warn-border: #f59e0b;
+        --idle-bg: #172033;
+        --idle-border: #475569;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+
+    header {
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(28px, 4vw, 42px);
+      letter-spacing: -0.03em;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      max-width: 840px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 7px;
+    }
+
+    .help {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    textarea,
+    input,
+    select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      background: var(--panel);
+      color: var(--text);
+      font: 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      outline: none;
+    }
+
+    textarea:focus,
+    input:focus,
+    select:focus {
+      border-color: #64748b;
+      box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.18);
+    }
+
+    textarea {
+      min-height: 128px;
+      resize: vertical;
+    }
+
+    textarea.key {
+      min-height: 170px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 620px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 15px;
+      font-weight: 800;
+      cursor: pointer;
+      background: var(--button);
+      color: var(--button-text);
+    }
+
+    button.secondary {
+      background: #475569;
+      color: #ffffff;
+    }
+
+    button.ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    button:hover {
+      filter: brightness(0.97);
+    }
+
+    .status {
+      border-radius: 14px;
+      border: 1px solid var(--idle-border);
+      background: var(--idle-bg);
+      padding: 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .status.good {
+      background: var(--good-bg);
+      border-color: var(--good-border);
+    }
+
+    .status.bad {
+      background: var(--bad-bg);
+      border-color: var(--bad-border);
+    }
+
+    .status.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .status.idle {
+      background: var(--idle-bg);
+      border-color: var(--idle-border);
+    }
+
+    .claims {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 620px) {
+      .claims {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .claim {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px;
+      background: var(--soft);
+      min-width: 0;
+    }
+
+    .claim .name {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .claim .value {
+      display: block;
+      overflow-wrap: anywhere;
+      font: 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    pre {
+      margin: 0;
+      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--soft);
+      overflow: auto;
+      max-height: 460px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .stack {
+      display: grid;
+      gap: 18px;
+    }
+
+    details {
+      margin-top: 14px;
+      color: var(--muted);
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1px 4px;
+    }
+  </style>
+</head>
+
+<body>
+<main>
+  <header>
+    <h1>JWT Local Inspector</h1>
+    <p class="subtitle">
+      Decode JWTs and verify signatures directly in your browser. This file is designed to be opened from local disk with no backend, no dependencies, and no network calls.
+    </p>
+  </header>
+
+  <div class="layout">
+    <section class="panel" aria-labelledby="input-title">
+      <h2 id="input-title">Input</h2>
+
+      <div class="field">
+        <label for="jwtInput">JWT</label>
+        <textarea id="jwtInput" spellcheck="false" placeholder="Paste a JWT here. A leading 'Bearer ' prefix is accepted."></textarea>
+        <p class="help">Only compact JWS tokens are supported: <code>header.payload.signature</code>.</p>
+      </div>
+
+      <div class="field">
+        <label for="keyInput">Verification key</label>
+        <textarea id="keyInput" class="key" spellcheck="false" placeholder="For HS256/HS384/HS512: paste the shared secret.
+
+For RS*/PS*/ES*: paste a public key PEM:
+-----BEGIN PUBLIC KEY-----
+...
+-----END PUBLIC KEY-----
+
+Or paste a public JWK/JWKS JSON object."></textarea>
+        <p class="help">Leading and trailing whitespace in this field is ignored.</p>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="secretFormat">HMAC secret format</label>
+          <select id="secretFormat">
+            <option value="utf8">Plain text / UTF-8</option>
+            <option value="base64url">Base64 or Base64URL bytes</option>
+            <option value="hex">Hex bytes</option>
+          </select>
+          <p class="help">Used only for HS* algorithms.</p>
+        </div>
+
+        <div class="field">
+          <label for="expectedAlg">Expected algorithm</label>
+          <select id="expectedAlg">
+            <option value="">Use alg from token</option>
+          </select>
+          <p class="help">Optional but recommended.</p>
+        </div>
+
+        <div class="field">
+          <label for="expectedIss">Expected issuer</label>
+          <input id="expectedIss" spellcheck="false" placeholder="Optional, for example https://issuer.example.com" />
+        </div>
+
+        <div class="field">
+          <label for="expectedAud">Expected audience</label>
+          <input id="expectedAud" spellcheck="false" placeholder="Optional, comma-separated values accepted" />
+        </div>
+
+        <div class="field">
+          <label for="clockTolerance">Clock tolerance, seconds</label>
+          <input id="clockTolerance" type="number" min="0" step="1" value="0" />
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button id="decodeButton" type="button">Decode only</button>
+        <button id="verifyButton" class="secondary" type="button">Decode + verify</button>
+        <button id="clearButton" class="ghost" type="button">Clear</button>
+      </div>
+
+      <details>
+        <summary>Supported algorithms</summary>
+        <p class="help">
+          HS256, HS384, HS512, RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, and ES512.
+          The <code>none</code> algorithm is always rejected for verification.
+        </p>
+      </details>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="status-title">
+        <h2 id="status-title">Status</h2>
+        <div id="status" class="status idle">Paste a JWT, then choose Decode only or Decode + verify.</div>
+
+        <div class="claims" aria-label="Token summary">
+          <div class="claim">
+            <span class="name">Algorithm</span>
+            <span class="value" id="summaryAlg">—</span>
+          </div>
+          <div class="claim">
+            <span class="name">Key ID</span>
+            <span class="value" id="summaryKid">—</span>
+          </div>
+          <div class="claim">
+            <span class="name">Issuer</span>
+            <span class="value" id="summaryIss">—</span>
+          </div>
+          <div class="claim">
+            <span class="name">Audience</span>
+            <span class="value" id="summaryAud">—</span>
+          </div>
+          <div class="claim">
+            <span class="name">Subject</span>
+            <span class="value" id="summarySub">—</span>
+          </div>
+          <div class="claim">
+            <span class="name">Expires</span>
+            <span class="value" id="summaryExp">—</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="header-title">
+        <h2 id="header-title">Header</h2>
+        <pre id="headerOutput">{}</pre>
+      </section>
+
+      <section class="panel" aria-labelledby="payload-title">
+        <h2 id="payload-title">Payload</h2>
+        <pre id="payloadOutput">{}</pre>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+
+  const ALGS = {
+    HS256: { family: "HS", hash: "SHA-256" },
+    HS384: { family: "HS", hash: "SHA-384" },
+    HS512: { family: "HS", hash: "SHA-512" },
+
+    RS256: { family: "RS", hash: "SHA-256", keyType: "RSA" },
+    RS384: { family: "RS", hash: "SHA-384", keyType: "RSA" },
+    RS512: { family: "RS", hash: "SHA-512", keyType: "RSA" },
+
+    PS256: { family: "PS", hash: "SHA-256", keyType: "RSA", saltLength: 32 },
+    PS384: { family: "PS", hash: "SHA-384", keyType: "RSA", saltLength: 48 },
+    PS512: { family: "PS", hash: "SHA-512", keyType: "RSA", saltLength: 64 },
+
+    ES256: { family: "ES", hash: "SHA-256", keyType: "EC", curve: "P-256", signatureLength: 64 },
+    ES384: { family: "ES", hash: "SHA-384", keyType: "EC", curve: "P-384", signatureLength: 96 },
+    ES512: { family: "ES", hash: "SHA-512", keyType: "EC", curve: "P-521", signatureLength: 132 }
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function initAlgorithmSelect() {
+    for (const alg of Object.keys(ALGS)) {
+      const option = document.createElement("option");
+      option.value = alg;
+      option.textContent = alg;
+      $("expectedAlg").appendChild(option);
+    }
+  }
+
+  function setStatus(message, type = "idle") {
+    const status = $("status");
+    status.textContent = message;
+    status.className = `status ${type}`;
+  }
+
+  function pretty(value) {
+    return JSON.stringify(value, null, 2);
+  }
+
+  function normalizeTokenInput(raw) {
+    let token = raw.trim();
+
+    if (!token) {
+      throw new Error("Paste a JWT first.");
+    }
+
+    if ((token.startsWith('"') && token.endsWith('"')) || (token.startsWith("'") && token.endsWith("'"))) {
+      token = token.slice(1, -1).trim();
+    }
+
+    token = token.replace(/^Bearer\s+/i, "").replace(/\s+/g, "");
+
+    if (!token) {
+      throw new Error("Paste a JWT first.");
+    }
+
+    return token;
+  }
+
+  function base64ToBytes(value, label = "base64") {
+    const clean = String(value).replace(/\s+/g, "");
+
+    if (clean.length % 4 === 1) {
+      throw new Error(`Invalid ${label}: incorrect Base64 length.`);
+    }
+
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean)) {
+      throw new Error(`Invalid ${label}: unexpected character found.`);
+    }
+
+    const padded = clean.padEnd(clean.length + ((4 - (clean.length % 4)) % 4), "=");
+    const raw = atob(padded);
+    return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+  }
+
+  function base64UrlToBytes(value, label = "base64url") {
+    return base64ToBytes(
+      String(value).replace(/-/g, "+").replace(/_/g, "/"),
+      label
+    );
+  }
+
+  function hexToBytes(value) {
+    const clean = String(value).replace(/\s+/g, "");
+
+    if (clean.length === 0) {
+      return new Uint8Array();
+    }
+
+    if (clean.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(clean)) {
+      throw new Error("Invalid hex secret. Expected an even number of hex characters.");
+    }
+
+    const bytes = new Uint8Array(clean.length / 2);
+
+    for (let i = 0; i < clean.length; i += 2) {
+      bytes[i / 2] = Number.parseInt(clean.slice(i, i + 2), 16);
+    }
+
+    return bytes;
+  }
+
+  function decodeJsonPart(part, label) {
+    try {
+      const text = decoder.decode(base64UrlToBytes(part, `${label} Base64URL`));
+      return JSON.parse(text);
+    } catch (error) {
+      throw new Error(`Could not decode JWT ${label}: ${error.message}`);
+    }
+  }
+
+  function parseJwt(rawToken) {
+    const token = normalizeTokenInput(rawToken);
+    const parts = token.split(".");
+
+    if (parts.length !== 3) {
+      throw new Error("Invalid JWT format. Expected exactly three parts: header.payload.signature");
+    }
+
+    if (!parts[0] || !parts[1]) {
+      throw new Error("Invalid JWT format. Header and payload must not be empty.");
+    }
+
+    const header = decodeJsonPart(parts[0], "header");
+    const payload = decodeJsonPart(parts[1], "payload");
+    const signature = base64UrlToBytes(parts[2], "signature Base64URL");
+
+    return { token, parts, header, payload, signature };
+  }
+
+  function pemToArrayBuffer(pem) {
+    const text = pem.trim();
+
+    if (/-----BEGIN CERTIFICATE-----/.test(text)) {
+      throw new Error("A certificate was pasted. Paste a public key PEM instead: -----BEGIN PUBLIC KEY-----.");
+    }
+
+    if (/-----BEGIN RSA PUBLIC KEY-----/.test(text)) {
+      throw new Error("PKCS#1 RSA public keys are not supported here. Convert it to SPKI PEM: -----BEGIN PUBLIC KEY-----.");
+    }
+
+    const match = text.match(/-----BEGIN PUBLIC KEY-----([\s\S]+?)-----END PUBLIC KEY-----/);
+
+    if (!match) {
+      throw new Error("Expected a public key PEM with -----BEGIN PUBLIC KEY----- / -----END PUBLIC KEY-----, or a JWK/JWKS JSON object.");
+    }
+
+    return base64ToBytes(match[1], "public key PEM").buffer;
+  }
+
+  function isJsonLike(text) {
+    const trimmed = text.trim();
+    return trimmed.startsWith("{") || trimmed.startsWith("[");
+  }
+
+  function parseJwkInput(text) {
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      throw new Error(`Invalid JWK/JWKS JSON: ${error.message}`);
+    }
+  }
+
+  function jwkCandidatesFromInput(json) {
+    if (Array.isArray(json)) {
+      return json;
+    }
+
+    if (json && Array.isArray(json.keys)) {
+      return json.keys;
+    }
+
+    if (json && typeof json === "object") {
+      return [json];
+    }
+
+    return [];
+  }
+
+  function selectJwk(json, header, config) {
+    let candidates = jwkCandidatesFromInput(json).filter((key) => key && typeof key === "object");
+
+    candidates = candidates.filter((key) => key.kty === config.keyType);
+
+    if (config.keyType === "EC") {
+      candidates = candidates.filter((key) => key.crv === config.curve);
+    }
+
+    if (header.kid) {
+      candidates = candidates.filter((key) => key.kid === header.kid);
+    }
+
+    if (candidates.length === 0) {
+      const kidText = header.kid ? ` with kid=${header.kid}` : "";
+      throw new Error(`No matching ${config.keyType} JWK${kidText} found for ${header.alg}.`);
+    }
+
+    if (candidates.length > 1) {
+      const algMatches = candidates.filter((key) => !key.alg || key.alg === header.alg);
+
+      if (algMatches.length === 1) {
+        return algMatches[0];
+      }
+
+      throw new Error("Multiple matching JWKs found. Paste a single JWK, or use a JWT with a kid header that matches one key.");
+    }
+
+    return candidates[0];
+  }
+
+  function publicKeyImportAlgorithm(config) {
+    if (config.family === "RS") {
+      return { name: "RSASSA-PKCS1-v1_5", hash: config.hash };
+    }
+
+    if (config.family === "PS") {
+      return { name: "RSA-PSS", hash: config.hash };
+    }
+
+    if (config.family === "ES") {
+      return { name: "ECDSA", namedCurve: config.curve };
+    }
+
+    throw new Error(`Unsupported public key algorithm family: ${config.family}`);
+  }
+
+  function verifyAlgorithm(config) {
+    if (config.family === "RS") {
+      return { name: "RSASSA-PKCS1-v1_5" };
+    }
+
+    if (config.family === "PS") {
+      return { name: "RSA-PSS", saltLength: config.saltLength };
+    }
+
+    if (config.family === "ES") {
+      return { name: "ECDSA", hash: config.hash };
+    }
+
+    if (config.family === "HS") {
+      return { name: "HMAC" };
+    }
+
+    throw new Error(`Unsupported algorithm family: ${config.family}`);
+  }
+
+  async function importPublicKey(keyText, header, config) {
+    const importAlgorithm = publicKeyImportAlgorithm(config);
+
+    if (isJsonLike(keyText)) {
+      const jwk = selectJwk(parseJwkInput(keyText), header, config);
+
+      return crypto.subtle.importKey(
+        "jwk",
+        jwk,
+        importAlgorithm,
+        false,
+        ["verify"]
+      );
+    }
+
+    return crypto.subtle.importKey(
+      "spki",
+      pemToArrayBuffer(keyText),
+      importAlgorithm,
+      false,
+      ["verify"]
+    );
+  }
+
+  function hmacSecretBytes(keyText) {
+    const trimmed = keyText.trim();
+    const format = $("secretFormat").value;
+
+    if (format === "utf8") {
+      return encoder.encode(trimmed);
+    }
+
+    if (format === "base64url") {
+      return base64UrlToBytes(trimmed, "HMAC secret");
+    }
+
+    if (format === "hex") {
+      return hexToBytes(trimmed);
+    }
+
+    throw new Error(`Unsupported HMAC secret format: ${format}`);
+  }
+
+  async function verifySignature(parsed, keyText) {
+    if (!globalThis.crypto || !crypto.subtle) {
+      throw new Error("Web Crypto API is unavailable in this browser context. Open the file in a modern browser, or use http://localhost as a fallback.");
+    }
+
+    const alg = parsed.header.alg;
+
+    if (!alg) {
+      throw new Error("JWT header does not contain an alg value.");
+    }
+
+    if (alg === "none") {
+      throw new Error("alg=none is rejected. This tool verifies signed JWTs only.");
+    }
+
+    const expectedAlg = $("expectedAlg").value;
+
+    if (expectedAlg && alg !== expectedAlg) {
+      throw new Error(`Algorithm mismatch. Expected ${expectedAlg}, but token header says ${alg}.`);
+    }
+
+    const config = ALGS[alg];
+
+    if (!config) {
+      throw new Error(`Unsupported alg: ${alg}. Supported algorithms: ${Object.keys(ALGS).join(", ")}.`);
+    }
+
+    if (!keyText.trim()) {
+      throw new Error("Paste the HMAC secret, public key PEM, JWK, or JWKS first.");
+    }
+
+    if (config.family === "ES" && parsed.signature.length !== config.signatureLength) {
+      throw new Error(`Invalid ${alg} signature length. Expected ${config.signatureLength} bytes, got ${parsed.signature.length}.`);
+    }
+
+    const signingInput = encoder.encode(`${parsed.parts[0]}.${parsed.parts[1]}`);
+
+    if (config.family === "HS") {
+      const cryptoKey = await crypto.subtle.importKey(
+        "raw",
+        hmacSecretBytes(keyText),
+        { name: "HMAC", hash: config.hash },
+        false,
+        ["verify"]
+      );
+
+      return crypto.subtle.verify(
+        verifyAlgorithm(config),
+        cryptoKey,
+        parsed.signature,
+        signingInput
+      );
+    }
+
+    const publicKey = await importPublicKey(keyText.trim(), parsed.header, config);
+
+    return crypto.subtle.verify(
+      verifyAlgorithm(config),
+      publicKey,
+      parsed.signature,
+      signingInput
+    );
+  }
+
+  function numericDate(value, claimName, report, required = false) {
+    if (value === undefined || value === null) {
+      if (required) {
+        report.warnings.push(`No ${claimName} claim.`);
+      }
+
+      return null;
+    }
+
+    const number = Number(value);
+
+    if (!Number.isFinite(number)) {
+      report.errors.push(`${claimName} is not a numeric Unix timestamp.`);
+      return null;
+    }
+
+    return number;
+  }
+
+  function formatDate(value) {
+    const number = Number(value);
+
+    if (!Number.isFinite(number)) {
+      return "—";
+    }
+
+    return `${new Date(number * 1000).toISOString()} (${number})`;
+  }
+
+  function formatSimple(value) {
+    if (value === undefined || value === null || value === "") {
+      return "—";
+    }
+
+    if (Array.isArray(value)) {
+      return value.join(", ");
+    }
+
+    if (typeof value === "object") {
+      return JSON.stringify(value);
+    }
+
+    return String(value);
+  }
+
+  function parseExpectedAudiences() {
+    return $("expectedAud").value
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+  }
+
+  function audienceMatches(tokenAudience, expectedAudiences) {
+    if (expectedAudiences.length === 0) {
+      return true;
+    }
+
+    const actual = Array.isArray(tokenAudience) ? tokenAudience : [tokenAudience];
+    return expectedAudiences.some((expected) => actual.includes(expected));
+  }
+
+  function clockToleranceSeconds() {
+    const value = Number($("clockTolerance").value || 0);
+
+    if (!Number.isFinite(value) || value < 0) {
+      throw new Error("Clock tolerance must be a non-negative number of seconds.");
+    }
+
+    return Math.floor(value);
+  }
+
+  function checkClaims(payload) {
+    const now = Math.floor(Date.now() / 1000);
+    const tolerance = clockToleranceSeconds();
+    const expectedIssuer = $("expectedIss").value.trim();
+    const expectedAudiences = parseExpectedAudiences();
+    const report = { ok: [], warnings: [], errors: [] };
+
+    const exp = numericDate(payload.exp, "exp", report, true);
+
+    if (exp !== null) {
+      if (now >= exp + tolerance) {
+        report.errors.push(`Token is expired. exp=${formatDate(exp)}.`);
+      } else {
+        report.ok.push(`exp OK until ${formatDate(exp)}.`);
+      }
+    }
+
+    const nbf = numericDate(payload.nbf, "nbf", report, false);
+
+    if (nbf !== null) {
+      if (now + tolerance < nbf) {
+        report.errors.push(`Token is not valid yet. nbf=${formatDate(nbf)}.`);
+      } else {
+        report.ok.push(`nbf OK since ${formatDate(nbf)}.`);
+      }
+    }
+
+    const iat = numericDate(payload.iat, "iat", report, false);
+
+    if (iat !== null && iat > now + tolerance) {
+      report.warnings.push(`iat is in the future: ${formatDate(iat)}.`);
+    }
+
+    if (expectedIssuer) {
+      if (payload.iss === expectedIssuer) {
+        report.ok.push("iss OK.");
+      } else {
+        report.errors.push(`Issuer mismatch. Expected ${JSON.stringify(expectedIssuer)}, got ${JSON.stringify(payload.iss)}.`);
+      }
+    }
+
+    if (expectedAudiences.length > 0) {
+      if (audienceMatches(payload.aud, expectedAudiences)) {
+        report.ok.push("aud OK.");
+      } else {
+        report.errors.push(`Audience mismatch. Expected one of ${JSON.stringify(expectedAudiences)}, got ${JSON.stringify(payload.aud)}.`);
+      }
+    }
+
+    return report;
+  }
+
+  function renderSummary(parsed) {
+    $("summaryAlg").textContent = formatSimple(parsed.header.alg);
+    $("summaryKid").textContent = formatSimple(parsed.header.kid);
+    $("summaryIss").textContent = formatSimple(parsed.payload.iss);
+    $("summaryAud").textContent = formatSimple(parsed.payload.aud);
+    $("summarySub").textContent = formatSimple(parsed.payload.sub);
+    $("summaryExp").textContent = parsed.payload.exp === undefined ? "—" : formatDate(parsed.payload.exp);
+  }
+
+  function renderDecoded(parsed) {
+    $("headerOutput").textContent = pretty(parsed.header);
+    $("payloadOutput").textContent = pretty(parsed.payload);
+    renderSummary(parsed);
+  }
+
+  function resetOutput() {
+    $("jwtInput").value = "";
+    $("keyInput").value = "";
+    $("expectedIss").value = "";
+    $("expectedAud").value = "";
+    $("expectedAlg").value = "";
+    $("clockTolerance").value = "0";
+    $("headerOutput").textContent = "{}";
+    $("payloadOutput").textContent = "{}";
+    $("summaryAlg").textContent = "—";
+    $("summaryKid").textContent = "—";
+    $("summaryIss").textContent = "—";
+    $("summaryAud").textContent = "—";
+    $("summarySub").textContent = "—";
+    $("summaryExp").textContent = "—";
+    setStatus("Paste a JWT, then choose Decode only or Decode + verify.", "idle");
+  }
+
+  function buildClaimLines(report) {
+    const lines = [];
+
+    if (report.ok.length === 0 && report.warnings.length === 0 && report.errors.length === 0) {
+      lines.push("No claim checks were configured.");
+      return lines;
+    }
+
+    for (const item of report.ok) {
+      lines.push(`OK: ${item}`);
+    }
+
+    for (const item of report.warnings) {
+      lines.push(`WARN: ${item}`);
+    }
+
+    for (const item of report.errors) {
+      lines.push(`FAIL: ${item}`);
+    }
+
+    return lines;
+  }
+
+  $("decodeButton").addEventListener("click", () => {
+    try {
+      const parsed = parseJwt($("jwtInput").value);
+      renderDecoded(parsed);
+
+      setStatus(
+        [
+          "Decoded only.",
+          `Algorithm from header: ${parsed.header.alg || "(missing)"}`,
+          "Signature was not verified. Do not trust the payload until verification succeeds."
+        ].join("\n"),
+        "warn"
+      );
+    } catch (error) {
+      setStatus(error.message, "bad");
+    }
+  });
+
+  $("verifyButton").addEventListener("click", async () => {
+    try {
+      const parsed = parseJwt($("jwtInput").value);
+      renderDecoded(parsed);
+
+      const signatureIsValid = await verifySignature(parsed, $("keyInput").value);
+      const claimReport = checkClaims(parsed.payload);
+
+      const lines = [
+        `Algorithm: ${parsed.header.alg || "(missing)"}`,
+        `Signature: ${signatureIsValid ? "valid" : "invalid"}`,
+        "",
+        "Claim checks:",
+        ...buildClaimLines(claimReport)
+      ];
+
+      let statusType = "good";
+
+      if (!signatureIsValid || claimReport.errors.length > 0) {
+        statusType = "bad";
+      } else if (claimReport.warnings.length > 0) {
+        statusType = "warn";
+      }
+
+      setStatus(lines.join("\n"), statusType);
+    } catch (error) {
+      setStatus(error.message, "bad");
+    }
+  });
+
+  $("clearButton").addEventListener("click", resetOutput);
+
+  initAlgorithmSelect();
+})();
+</script>
+</body>
+</html>
